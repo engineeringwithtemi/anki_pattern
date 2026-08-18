@@ -1,10 +1,15 @@
-# Anki Pattern Recognition Practice - Instructions
+# Anki Learning System - Instructions
 
-This repository contains a systematic workflow for improving mathematical pattern recognition through practice problems generated from your Anki cards.
+This repository contains two complementary systems for Anki-based learning:
+
+1. **Pattern Recognition Practice** - Generate and solve practice problems from your Anki cards
+2. **Card Creation** - Create high-quality flashcards from study material using AnkiConnect
 
 ---
 
-## 🎯 Goal
+## 📚 System 1: Pattern Recognition Practice
+
+### 🎯 Goal
 
 Improve pattern recognition across multiple math topics by:
 1. Generating practice problems from Anki cards
@@ -12,9 +17,7 @@ Improve pattern recognition across multiple math topics by:
 3. Analyzing mistakes and creating focused revision cards
 4. Iteratively practicing weak areas until mastery
 
----
-
-## 📋 System Overview
+### 📋 Overview
 
 ### Decks:
 
@@ -325,4 +328,114 @@ If you encounter issues or want to modify the system:
 
 ---
 
-**Good luck with your pattern recognition practice! 🚀**
+## 📝 System 2: Card Creation
+
+This system enables you to create high-quality Anki flashcards from study material using AnkiConnect.
+
+### 🎯 Goal
+
+Create efficient, well-structured flashcards optimized for:
+- Long-term retention
+- Deep understanding
+- Problem-solving ability
+- Pattern recognition
+
+### 📋 Overview
+
+The card creation system follows strict quality standards to ensure flashcards are:
+- **Atomic** (one concept per card)
+- **Contextual** (includes "when/why/how" context)
+- **Application-focused** (tests understanding, not just memorization)
+- **Well-formatted** (proper HTML/LaTeX, color highlights, mnemonics)
+
+### 📁 Card Creation Files
+
+All card creation documentation is in the `card_creation/` folder:
+
+- **anki-card-creation-guide.md** - Comprehensive guide on card structure, patterns, and best practices
+- **anki-card-prompt.md** - Quick copy-paste prompt for AI agents to create cards
+- **anki-card-example-usage.md** - Examples of card creation in practice
+- **add_anki_cards.sh** - Script for adding cards via AnkiConnect
+
+### 🚀 How to Create Cards
+
+1. **Provide study material** (textbook chapter, notes, lecture content)
+2. **Reference the card creation guide** at `card_creation/anki-card-creation-guide.md`
+3. **Follow the formatting standards** (HTML, LaTeX, color highlights)
+4. **Output cards in JSON format** compatible with AnkiConnect
+
+**Example command:**
+```
+Using the card creation guide in ./card_creation, create flashcards from [topic/material].
+Deck: [Deck Name]
+```
+
+### ✅ Card Quality Standards
+
+Every card must:
+- Test ONE specific concept (atomic)
+- Include context (when/why/how to use)
+- Use proper formatting (bold, colors, LaTeX)
+- Include mnemonics or examples
+- Prioritize problem-solving over pure theory
+- Be essential for mastery (8-12 cards per major topic)
+
+### 🔄 Integration with Pattern Practice
+
+Cards created using this system can be added to your "Maths" or "Maths Revision" decks, where they'll be used to generate pattern recognition practice problems.
+
+**Workflow:**
+1. Study new material
+2. Create flashcards using card creation system → Add to "Maths Revision" deck
+3. Generate practice problems → Test pattern recognition
+4. Master concepts → Cards graduate to "Maths" deck
+
+---
+
+## 📁 Complete File Structure
+
+```
+anki_pattern/
+├── INSTRUCTIONS.md              # This file - Complete system documentation
+├── AGENT.md                     # Instructions for AI coding agents
+│
+├── pattern_creation/            # Pattern Recognition Practice System
+│   ├── PROMPT.md               # How to generate practice problem sets
+│   ├── README.md               # Quick reference
+│   └── session-XXX.md          # Practice session records
+│
+└── card_creation/               # Card Creation System
+    ├── anki-card-creation-guide.md   # Comprehensive card creation guide
+    ├── anki-card-prompt.md           # Quick prompt for AI agents
+    ├── anki-card-example-usage.md    # Usage examples
+    └── add_anki_cards.sh             # AnkiConnect integration script
+```
+
+---
+
+## 🔧 System Integration
+
+### Creating Cards for Pattern Practice
+
+When you want to add new topics to your pattern recognition practice:
+
+1. **Create cards** using the card creation system
+2. **Add to "Maths Revision" deck** via AnkiConnect
+3. **Generate practice problems** that include the new topics
+4. **Practice and master** the patterns
+5. **Graduate cards** to "Maths" deck once mastered
+
+### Example Workflow
+
+```
+Step 1: Study logarithms
+Step 2: Create 10 flashcards on logarithm rules → Add to "Maths Revision"
+Step 3: Generate practice problems including logarithm problems
+Step 4: Solve problems, get 9/10 correct on logarithms
+Step 5: Logarithm cards graduate to "Maths" deck
+Step 6: Continue practicing other weak areas
+```
+
+---
+
+**Good luck with your Anki learning system! 🚀** 
