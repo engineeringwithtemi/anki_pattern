@@ -1,4 +1,11 @@
-# Practice Session 001
+# Practice Session 001 (historical archive)
+
+> This record describes a past session. Deck references and suggested follow-up
+> are historical only. Maths Revision was later merged into Maths. Use the
+> [current standard](../CARD_STANDARD.md) for decisions about practice or cards.
+> The overall score below was recalculated from the recorded answers.
+
+**Reading assumptions.** The probability examples use uniform draws and Q29 uses base 10. These conditions are made explicit below.
 
 **Date:** 2026-08-16
 **Topics:** Trigonometry, Probability, Calculus (Limits), Absolute Value Inequalities
@@ -122,7 +129,7 @@ D) 2sin²(θ)
 
 ### Section 2: Probability (10 questions)
 
-**11.** A bag contains 5 red balls and 3 blue balls. What is P(red)?
+**11.** A bag contains 5 red balls and 3 blue balls. On one uniform draw, what is P(red)?
 
 A) 3/8
 B) 5/8
@@ -177,7 +184,7 @@ D) 0.8
 
 ---
 
-**16.** A bag has 4 red, 3 blue balls. You draw without replacement. What is P(red then blue)?
+**16.** A bag has 4 red, 3 blue balls. You draw uniformly without replacement. What is P(red then blue)?
 
 A) 12/49
 B) 2/7
@@ -322,7 +329,7 @@ D) Undefined
 
 ---
 
-**29.** What is `lim(x→0⁺) log(x)`?
+**29.** What is `lim(x→0⁺) log₁₀(x)`?
 
 A) -∞
 B) 0
@@ -472,7 +479,7 @@ D) x ≤ -5
 - **Calculus:** 10/10 = 100%
 - **Absolute Value Inequalities:** 8/10 = 80%
 
-**Overall: 36/40 answered = 90%**
+**Corrected overall score** — 34 correct, 4 incorrect and 2 skipped. That is 34/38 attempted (89.5%) and 34/40 total (85%).
 
 ---
 
@@ -513,7 +520,7 @@ D) x ≤ -5
 - **Solution:** Use Pythagorean identity: sin²θ + cos²θ = 1 → (5/13)² + cos²θ = 1 → cos²θ = 144/169 → cos(θ) = 12/13
 - **Pattern:** Pythagorean triple (5-12-13)
 
-**Q16 (Probability):** A bag has 4 red, 3 blue balls. You draw without replacement. What is P(red then blue)?
+**Q16 (Probability):** A bag has 4 red, 3 blue balls. You draw uniformly without replacement. What is P(red then blue)?
 - **Reason:** Confused about calculation
 - **Solution:** P(red) × P(blue|red drawn) = (4/7) × (3/6) = 12/42 = 2/7
 - **Pattern:** Conditional probability without replacement
@@ -547,7 +554,7 @@ D) x ≤ -5
 
 ---
 
-## Cards Created in "Maths Revision" Deck:
+## Cards reported in Maths Revision at the time
 
 1. Finding cos(θ) from sin(θ) using Pythagorean identity
 2. sin²(30°) = 1/4
@@ -559,11 +566,11 @@ D) x ≤ -5
 
 ---
 
-## Next Session Focus:
+## Follow-up suggested at the time
 
 1. **Harder Calculus:** Derivatives, integration, accumulation functions, optimization
 2. **Targeted Practice:**
    - Finding cos from sin problems
    - Squared special angle calculations
    - Absolute value edge cases
-3. **New Topics:** Based on what's in "Maths Revision" deck
+3. **New Topics:** The session proposed using the former revision deck.

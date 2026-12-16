@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 258" role="img" aria-labelledby="title desc">
+  <title id="title">Signed area of f(t) = t − 1 from 0 to 2</title>
+  <desc id="desc">The line from (0, −1) to (2, 1) crosses at (1, 0). The two triangles contribute minus one half and plus one half.</desc>
+  <rect width="320" height="258" rx="8" fill="#fff"/>
+  <path fill="#ffcd9d" d="M49 132H154L49 222Z"/>
+  <path fill="#a8e7df" d="M154 132H259V42Z"/>
+  <g fill="none" stroke="#223043" stroke-width="1.5">
+    <path d="M49 24V237M30 132H294M44 42H54M44 222H54M154 127V137M259 127V137"/>
+    <path d="M259 42V132" stroke-dasharray="4 3"/>
+    <path d="M49 222L259 42" stroke="#174694" stroke-width="3"/>
+  </g>
+  <g fill="#152539" font-size="16" font-family="sans-serif" text-anchor="middle">
+    <text x="48" y="18">f(t)</text><text x="303" y="138">t</text>
+    <text x="30" y="48">1</text><text x="26" y="228">−1</text>
+    <text x="37" y="151">0</text><text x="154" y="153">1</text><text x="259" y="153">2</text>
+    <text x="81" y="160">−½</text><text x="231" y="117">+½</text>
+    <text x="140" y="44" fill="#174694">f(t) = t − 1</text>
+  </g>
+</svg>

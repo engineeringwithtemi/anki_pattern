@@ -1,0 +1,47 @@
+{
+  "deckName": "AI Staging",
+  "cards": [
+    {
+      "type": "Basic",
+      "front": "For continuous \\(f\\), how do you define its accumulation function \\(F\\) starting at a fixed point \\(a\\)?",
+      "back": "\\[F(x)=\\int_a^x f(t)\\,dt\\]<div>The endpoint \\(x\\) varies. The integration variable \\(t\\) runs between the limits.</div>",
+      "tags": ["accumulation", "definition"]
+    },
+    {
+      "type": "Basic",
+      "front": "How do you read the signed area of \\(\\int_a^x f(t)\\,dt\\) from a continuous graph when the endpoint can lie on either side of \\(a\\)?",
+      "back": "For \\(x&gt;a\\), add areas above the horizontal axis and subtract those below.<div>For \\(x&lt;a\\), compute left to right and reverse the sign. For \\(x=a\\), the integral is zero.</div>",
+      "tags": ["accumulation", "signed-area"]
+    },
+    {
+      "type": "Basic",
+      "front": "For continuous \\(f\\), what does the Fundamental Theorem of Calculus (Part 1) give for the derivative of \\(F(x)=\\int_a^x f(t)\\,dt\\) at an interior point, with \\(a\\) fixed?",
+      "back": "\\[F'(x)=f(x)\\]<div>The instantaneous rate of accumulation is the integrand at the endpoint.</div>",
+      "tags": ["accumulation", "ftc"]
+    },
+    {
+      "type": "Basic",
+      "front": "Given initial quantity \\(Q(a)\\) and continuous net rate \\(r(t)=Q'(t)\\), how do you recover the quantity at time \\(x\\)?",
+      "back": "\\[Q(x)=Q(a)+\\int_a^x r(t)\\,dt\\]<div>The integral alone gives the net change.</div>",
+      "tags": ["accumulation", "net-change"]
+    },
+    {
+      "type": "Basic",
+      "front": "A pool starts with 100 gallons. Its net flow rate is \\(r(t)=-2t\\) gallons per minute, with \\(t\\) in minutes. How much water remains after 5 minutes?",
+      "back": "<b>75 gallons</b><div>The change in volume is</div>\\[\\Delta V=\\int_0^5(-2t)\\,dt=-25\\]<div>So the volume in gallons is</div>\\[V(5)=100-25=75\\]",
+      "tags": ["accumulation", "pool"]
+    },
+    {
+      "type": "Basic",
+      "front": "A graph is linear between two samples with signed heights \\(y_0,y_1\\) and horizontal width \\(\\Delta x&gt;0\\). What is its exact signed integral from left to right?",
+      "back": "\\[I=\\Delta x\\,\\frac{y_0+y_1}{2}\\]<div>Multiply the horizontal width by the mean of the endpoint heights. This also works across a zero crossing.</div>",
+      "tags": ["accumulation", "linear-segment"]
+    },
+    {
+      "type": "Basic",
+      "front": "Give the composite trapezoidal rule for \\(\\int_a^b f(x)\\,dx\\) with \\(a&lt;b\\) and \\(n\\ge4\\) equal subintervals.",
+      "back": "\\[T_n=\\frac{\\Delta x}{2}S\\]\\[S=y_0+2y_1+\\cdots+2y_{n-1}+y_n\\]<div>\\(T_n\\) estimates the integral. The horizontal step size is \\(\\Delta x=(b-a)/n\\), and \\(y_i=f(a+i\\Delta x)\\). Each interior sample belongs to two adjacent panels.</div>",
+      "tags": ["integration", "trapezoidal"]
+    }
+  ]
+}
