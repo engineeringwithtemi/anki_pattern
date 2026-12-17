@@ -1,0 +1,3 @@
+# Optional, only for the video subcommand. Use a project-local virtual environment.
+youtube-transcript-api>=1.2,<2
+requests>=2.32,<3

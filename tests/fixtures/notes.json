@@ -1,0 +1,4 @@
+[
+  {"id": 101, "front": "How do you calculate final quantity?", "back": "Add net change to the initial quantity.", "purpose": "Recover final value from a rate"},
+  {"id": "other", "front": "Capital of Italy?", "back": "Rome"}
+]

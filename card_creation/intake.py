@@ -1,5 +1,6 @@
-"""Local source intake and provisional drafts. No network or Anki writes."""
+"""Private source intake and provisional drafts. Network reads are opt-in. No Anki writes."""
 import argparse
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import html
@@ -16,7 +17,17 @@ import tempfile
 DEFAULT_ROOT = Path(__file__).resolve().parents[1] / ".anki-private"
 TEXT = {".txt", ".md", ".py", ".js", ".csv"}
 HTML = {".html", ".htm"}
+TIMED = {".srt", ".vtt", ".json"}
 DISPOSITIONS = ("unreviewed", "covered", "skipped", "deferred")
+
+
+def source_tools():
+    # Keep the checkpoint's single-file local text/PDF path usable in isolation.
+    if __package__:
+        from . import sources
+    else:
+        import sources
+    return sources
 
 
 def require(condition, message):
@@ -31,21 +42,30 @@ class HTMLLines(HTMLParser):
         super().__init__(convert_charrefs=False)
         self.lines = {}
         self.hidden = None
+        self.header = set()
+        self.has_body_text = False
 
     def handle_starttag(self, tag, attrs):
         # A raw inequality can swallow the following closing tag as markup.
         require("<" not in tag, "malformed HTML tag (escape literal < as &lt;)")
         if tag in ("script", "style"):
             self.hidden = tag
+        elif tag in ("head", "title"):
+            self.header.add(tag)
+        elif tag == "body":
+            self.header.clear()
         elif tag in ("br", "p", "div", "li", "td", "th", "tr", "pre"):
             self.handle_data(" ")
 
     def handle_endtag(self, tag):
+        self.header.discard(tag)
         if tag == self.hidden:
             self.hidden = None
 
     def handle_data(self, data):
         if not self.hidden:
+            if not self.header and data.strip():
+                self.has_body_text = True
             for i, part in enumerate(data.split("\n"), self.getpos()[0]):
                 self.lines[i] = self.lines.get(i, "") + part
 
@@ -75,16 +95,24 @@ def pdf_sections(data):
     return sections
 
 
-def extract(suffix, data):
+def extract(suffix, data, article=False):
     if suffix == ".pdf":
         return pdf_sections(data)
-    require(suffix in TEXT | HTML, f"unsupported source type: {suffix}")
+    require(suffix in TEXT | HTML | TIMED, f"unsupported source type: {suffix}")
     text = data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     require("\x00" not in text, "binary source")
+    if suffix == ".json":
+        return source_tools().timed_sections(json.loads(text, object_pairs_hook=unique_object))
+    if suffix in TIMED:
+        return source_tools().subtitles(text, suffix == ".vtt")
     if suffix in HTML:
         parser = HTMLLines()
-        parser.feed(text)
-        parser.close()
+        try:
+            parser.feed(text)
+            parser.close()
+        except (AssertionError, OverflowError):
+            raise ValueError("malformed HTML") from None
+        require(not article or parser.has_body_text, "article unavailable, missing HTML body text")
         lines = ((i, line.strip()) for i, line in parser.lines.items())
     else:
         lines = enumerate(text.split("\n"), 1)
@@ -107,9 +135,9 @@ def draft_index(drafts, refs):
     require(isinstance(drafts, list), "expected a draft array")
     index = {}
     for draft in drafts:
-        require(isinstance(draft, dict) and draft.keys() <= {"front", "back", "id", "tags", "source_refs"}
+        require(isinstance(draft, dict) and draft.keys() <= {"front", "back", "id", "tags", "source_refs", "purpose"}
                 and nonblank(draft.get("front"))
-                and all(nonblank(draft[k]) for k in ("back", "id") if k in draft), "invalid draft")
+                and all(nonblank(draft[k]) for k in ("back", "id", "purpose") if k in draft), "invalid draft")
         tags = draft.get("tags", [])
         require(isinstance(tags, list) and all(map(nonblank, tags)), "invalid tags")
         links = draft.get("source_refs")
@@ -122,20 +150,32 @@ def draft_index(drafts, refs):
 
 
 def validate(manifest, digest):
-    require(isinstance(manifest, dict)
-            and manifest.keys() == {"source", "fingerprint", "sections", "coverage", "drafts"}
-            and manifest["fingerprint"] == digest, "invalid manifest or fingerprint")
+    fields = {"source", "fingerprint", "sections", "coverage", "drafts"}
+    require(isinstance(manifest, dict) and manifest.keys() in (fields, fields | {"provenance"}),
+            "invalid manifest")
     name = manifest["source"]
     require(nonblank(name) and Path(name).name == name
-            and Path(name).suffix.lower() in TEXT | HTML | {".pdf"}, "invalid source name")
+            and Path(name).suffix.lower() in TEXT | HTML | TIMED | {".pdf"}, "invalid source name")
+    key = manifest["fingerprint"]
+    if "provenance" in manifest:
+        key = source_tools().remote_key(name, key, manifest["provenance"])
+    require(key == digest, "invalid manifest fingerprint or provenance")
     sections, coverage = manifest["sections"], manifest["coverage"]
     require(isinstance(sections, list) and sections and isinstance(coverage, list)
             and len(coverage) == len(sections), "invalid sections or coverage")
     kind = "page" if name.lower().endswith(".pdf") else "line"
+    if Path(name).suffix.lower() in TIMED:
+        kind = "cue"
+        require(all(isinstance(s, dict) for s in sections), "invalid transcript")
+        items = [{k: v for k, v in s.items() if k != "ref"} for s in sections]
+        require(source_tools().timed_sections(items) == sections, "invalid transcript references")
+        if "provenance" in manifest:
+            require(hashlib.sha256(source_tools().canonical(items)).hexdigest() == manifest["fingerprint"],
+                    "invalid transcript fingerprint")
     previous = 0
     refs = set()
     for section, row in zip(sections, coverage):
-        require(isinstance(section, dict) and section.keys() == {"ref", "text"}
+        require(isinstance(section, dict) and (kind == "cue" or section.keys() == {"ref", "text"})
                 and nonblank(section["text"]) and nonblank(section["ref"]), "invalid section")
         ref = section["ref"]
         require(re.fullmatch(kind + r":[1-9][0-9]*", ref), "invalid source ref")
@@ -198,30 +238,59 @@ def save(path, manifest):
         Path(name).unlink(missing_ok=True)
 
 
-def import_drafts(args, manifest, refs):
-    raw = args.json
-    if args.file:
-        require(args.file.is_file(), "expected a local draft file")
-        raw = args.file.read_text(encoding="utf-8")
+def read_drafts(file, raw, refs):
+    if file:
+        require(file.is_file(), "expected a local draft file")
+        raw = file.read_text(encoding="utf-8")
     items = json.loads(raw, object_pairs_hook=unique_object)
     require(items, "empty draft import")
+    return draft_index(items, refs)
+
+
+def import_drafts(args, manifest, refs):
+    items = read_drafts(args.file, args.json, refs)
     drafts = draft_index(manifest["drafts"], refs)
-    drafts.update(draft_index(items, refs))
+    drafts.update(items)
     manifest["drafts"] = list(drafts.values())
     return dict(imported=len(items), total=len(drafts))
 
 
+def new_job(args):
+    provenance = None
+    if args.cmd == "intake":
+        require(args.source.is_file(), "expected a readable local source file")
+        name, data = args.source.name, args.source.read_bytes()
+    else:
+        tools = source_tools()
+        if args.cmd == "url":
+            url = sys.stdin.readline().rstrip("\r\n") if args.url == "-" else args.url
+            name, data, provenance = tools.article(url)
+        else:
+            name, data, provenance = tools.video(args.video_id, args.language)
+        provenance["fetched_at"] = datetime.now(timezone.utc).isoformat()
+    sections = extract(Path(name).suffix.lower(), data, article=args.cmd == "url")
+    digest = hashlib.sha256(data).hexdigest()
+    manifest = dict(source=name, fingerprint=digest, sections=sections, drafts=[],
+                    coverage=[dict(ref=s["ref"], disposition="unreviewed") for s in sections])
+    if provenance:
+        if args.cmd == "url":
+            tools.check_article(data, provenance["content_type"], sections)
+        manifest["provenance"] = provenance
+        digest = tools.remote_key(name, digest, provenance)
+    validate(manifest, digest)
+    return digest, manifest
+
+
 def run(args):
+    if args.cmd == "status":
+        return source_tools().status()
     root = Path(os.environ.get("ANKI_PATTERN_STATE_DIR", DEFAULT_ROOT))
     require(root.is_absolute() and ".." not in root.parts, "expected absolute state root")
     jobs = root / "jobs"
-    creating = args.cmd == "intake"
+    creating = args.cmd in ("intake", "url", "video")
     if creating:
-        source = args.source
-        require(source.is_file(), "expected a readable local source file")
-        data = source.read_bytes()
-        digest = hashlib.sha256(data).hexdigest()
-        sections = extract(source.suffix.lower(), data)
+        digest, incoming = new_job(args)
+        sections = incoming["sections"]
     else:
         digest = Path(args.job).name
         require(re.fullmatch("[a-f0-9]{64}", digest)
@@ -234,9 +303,7 @@ def run(args):
         job = jobs / digest
         path = job / "manifest.json"
         if private_dir(job, creating):
-            manifest = dict(source=source.name, fingerprint=digest, sections=sections, drafts=[],
-                            coverage=[dict(ref=s["ref"], disposition="unreviewed") for s in sections])
-            save(path, manifest)
+            save(path, incoming)
             return dict(job=str(job), sections=len(sections), resumed=False)
         manifest, refs = load(path, digest)
         if creating:
@@ -251,35 +318,42 @@ def run(args):
             result = row
         elif args.cmd == "drafts":
             result = import_drafts(args, manifest, refs)
-        else:
-            return overlap(manifest, args.inventory)
-        save(path, manifest)
-        return result
+        elif args.cmd == "overlap":
+            if __package__:
+                from . import inventory
+            else:
+                import inventory
+            batch = read_drafts(args.batch, None, refs) if args.batch else {}
+            pending = {digest: draft_index(manifest["drafts"], refs)}
+            for folder in sorted(jobs.iterdir()):
+                if folder != job and re.fullmatch("[a-f0-9]{64}", folder.name):
+                    private_dir(folder)
+                    other, links = load(folder / "manifest.json", folder.name)
+                    pending[folder.name] = draft_index(other["drafts"], links)
+        if args.cmd != "overlap":
+            save(path, manifest)
+            return result
     finally:
         os.close(fd)
-
-
-def overlap(manifest, inventory):
-    tokens = set(re.findall(r"\w+", " ".join(s["text"] for s in manifest["sections"]).lower()))
-    matches = []
-    for file in inventory:
-        require(file.is_file(), "expected a local inventory file")
-        for line in file.read_text(encoding="utf-8").splitlines():
-            terms = sorted(tokens & set(re.findall(r"\w+", line.lower())))
-            if terms:
-                matches.append({"text": line[:300], "terms": terms[:12]})
-    return dict(matches=matches, notice="Lexical overlap only; semantic novelty requires human review")
+    # Release the state lock before reading the collection.
+    return inventory.compare(args, digest, pending, batch, manifest["sections"])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    intake = sub.add_parser("intake", help="extract a local file or resume by SHA-256")
+    intake = sub.add_parser("intake", help="extract local text, code, HTML, PDF, SRT, VTT or segment JSON")
     intake.add_argument("source", type=Path)
+    sub.add_parser("status", help="inspect local dependencies without networking")
+    url = sub.add_parser("url", help="fetch an HTTP(S) article, PDF or text")
+    url.add_argument("url", help="URL or - to read one private URL from stdin")
+    video = sub.add_parser("video", help="retrieve an existing YouTube caption track")
+    video.add_argument("video_id")
+    video.add_argument("--language", default="en", help="exact language code (default en)")
     show = sub.add_parser("show", help="read the private manifest")
     coverage = sub.add_parser("coverage", help="record a disposition for one source ref")
     drafts = sub.add_parser("drafts", help="import drafts by id or exact front")
-    ov = sub.add_parser("overlap", help="compare words with local text inventories")
+    ov = sub.add_parser("overlap", help="compare draft cues, answers and purposes with pending jobs and notes")
     for command in (show, coverage, drafts, ov):
         command.add_argument("job", help="full SHA-256 or returned job path")
     coverage.add_argument("ref")
@@ -287,7 +361,12 @@ def main():
     group = drafts.add_mutually_exclusive_group(required=True)
     group.add_argument("json", nargs="?", help="JSON array of drafts with front and source_refs")
     group.add_argument("--file", type=Path, help="read the JSON array from a private UTF-8 file")
-    ov.add_argument("inventory", nargs="*", type=Path)
+    ov.add_argument("inventory", nargs="*", type=Path, help="legacy local text files")
+    ov.add_argument("--batch", type=Path, help="preview a draft array without saving it")
+    collection = ov.add_mutually_exclusive_group()
+    collection.add_argument("--export", type=Path, help="local JSON note inventory")
+    collection.add_argument("--query", help="explicit scoped AnkiConnect search on loopback")
+    ov.add_argument("--port", type=int, help="AnkiConnect port with --query (default 8765)")
     args = parser.parse_args()
     os.umask(0o077)
     try:

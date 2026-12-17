@@ -1,0 +1,16 @@
+[
+  {
+    "id": "final",
+    "front": "How do you calculate the final quantity from an initial quantity and a net change?",
+    "back": "Add the net change to the initial quantity.",
+    "purpose": "Recover final value",
+    "source_refs": ["cue:1"]
+  },
+  {
+    "id": "units",
+    "front": "When adding net change to an initial quantity, what units must agree?",
+    "back": "The units of the change and the initial quantity.",
+    "purpose": "Check units",
+    "source_refs": ["cue:1", "cue:2"]
+  }
+]
