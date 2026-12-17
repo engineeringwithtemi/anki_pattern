@@ -1,4 +1,4 @@
-"""Private source intake and provisional drafts. Network reads are opt-in. No Anki writes."""
+"""Source-linked Anki jobs. Network access and reviewed publication are explicit."""
 import argparse
 from datetime import datetime, timezone
 import fcntl
@@ -14,7 +14,9 @@ import subprocess
 import sys
 import tempfile
 
-DEFAULT_ROOT = Path(__file__).resolve().parents[1] / ".anki-private"
+BASE = Path(__file__).resolve().parents[1]
+DEFAULT_ROOT = (Path.home() / ".anki-pattern" if BASE.name in ("site-packages", "dist-packages")
+                else BASE / ".anki-private")
 TEXT = {".txt", ".md", ".py", ".js", ".csv"}
 HTML = {".html", ".htm"}
 TIMED = {".srt", ".vtt", ".json"}
@@ -135,7 +137,8 @@ def draft_index(drafts, refs):
     require(isinstance(drafts, list), "expected a draft array")
     index = {}
     for draft in drafts:
-        require(isinstance(draft, dict) and draft.keys() <= {"front", "back", "id", "tags", "source_refs", "purpose"}
+        require(isinstance(draft, dict) and draft.keys() <= {"front", "back", "id", "tags", "source_refs", "purpose",
+                "type", "action", "note_id", "image", "code"}
                 and nonblank(draft.get("front"))
                 and all(nonblank(draft[k]) for k in ("back", "id", "purpose") if k in draft), "invalid draft")
         tags = draft.get("tags", [])
@@ -309,6 +312,12 @@ def run(args):
         if creating:
             require(sections == manifest["sections"], "source extraction differs from stored sections")
             return dict(job=str(job), sections=len(sections), resumed=True)
+        if args.cmd in ("media", "preview", "preflight", "review", "publish", "reconcile"):
+            if __package__:
+                from . import workflow
+            else:
+                import workflow
+            return workflow.run(args, job, manifest)
         if args.cmd == "show":
             return manifest
         if args.cmd == "coverage":
@@ -339,8 +348,15 @@ def run(args):
     return inventory.compare(args, digest, pending, batch, manifest["sections"])
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # Avoid echoing private input or unrecognised arguments.
+        print(json.dumps(dict(ok=False, error="invalid_arguments")))
+        self.exit(2)
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = Parser(description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest="cmd", required=True)
     intake = sub.add_parser("intake", help="extract local text, code, HTML, PDF, SRT, VTT or segment JSON")
     intake.add_argument("source", type=Path)
@@ -367,12 +383,44 @@ def main():
     collection.add_argument("--export", type=Path, help="local JSON note inventory")
     collection.add_argument("--query", help="explicit scoped AnkiConnect search on loopback")
     ov.add_argument("--port", type=int, help="AnkiConnect port with --query (default 8765)")
+    for name, description in (
+        ("media", "import a local PNG into a job"),
+        ("preview", "render selected IDs locally, optionally with read-only target planning"),
+        ("preflight", "check target profile and models without writing"),
+        ("review", "record evidence for an exact preview"),
+        ("publish", "write an explicitly authorized reviewed batch to AI Staging"),
+        ("reconcile", "verify an interrupted attempt using read-only calls"),
+    ):
+        cmd = sub.add_parser(name, help=description, allow_abbrev=False)
+        cmd.add_argument("job")
+        if name in ("preview", "preflight"):
+            cmd.add_argument("--select", nargs="+", required=True, metavar="ID")
+            cmd.add_argument("--profile", required=name == "preflight",
+                             help="opt in to read-only loopback checks against this profile")
+        if name in ("review", "publish", "reconcile"):
+            cmd.add_argument("token", help="exact preview SHA-256")
+        if name in ("media", "review"):
+            cmd.add_argument("--file", required=True, type=Path)
+        else:
+            cmd.add_argument("--port", type=int, default=8765)
+        if name == "publish":
+            cmd.add_argument("--authorize", required=True, help="review authorization digest")
+            cmd.add_argument("--authorize-updates", action="store_true",
+                             help="authorize the planned move to staging and in-place revisions")
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        print(json.dumps(run(args), indent=2))
+        result = run(args)
+        print(json.dumps(result, indent=2))
+        if result.get("ok") is False:
+            return 1
+    except KeyboardInterrupt:
+        print(json.dumps(dict(ok=False, error="interrupted",
+                              reconciliationNeeded=args.cmd in ("publish", "reconcile"))))
+        return 1
     except (OSError, ValueError, RecursionError) as exc:
-        print(json.dumps({"error": str(exc)}))
+        message = "file_access_error" if isinstance(exc, OSError) else str(exc)
+        print(json.dumps({"error": message}))
         return 1
     return 0
 

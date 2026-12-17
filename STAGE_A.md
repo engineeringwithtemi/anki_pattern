@@ -10,7 +10,7 @@ For the individual steps, this example starts a separate fixture store. For real
 
 ```bash
 umask 077
-export ANKI_PATTERN_STATE_DIR="$(mktemp -d /tmp/anki-example.XXXXXXXX)"
+export ANKI_PATTERN_STATE_DIR="$(mktemp -d "${TMPDIR:?set TMPDIR}/anki-example.XXXXXXXX")"
 cli=(python3 card_creation/intake.py)
 "${cli[@]}" status
 "${cli[@]}" intake tests/fixtures/lesson.vtt > "$ANKI_PATTERN_STATE_DIR/result.json"
@@ -46,4 +46,4 @@ Use a nonempty JSON array as in [batch.json](tests/fixtures/batch.json). Each dr
 - Only with authorized read access, use `python3 card_creation/intake.py overlap "$job" --query '"deck:AI Staging" quantity'`. Repeat for relevant decks, synonyms and notation. Use simple positive queries without wildcards, regex, exclusions or OR. The loopback AnkiConnect v6 adapter allows only `findNotes` and `notesInfo`, caps results at 500 and reads details in groups of 100. Default port 8765, optional `--port`. The existing transport supports `ANKICONNECT_API_KEY` via the environment. Front/Question/Text, Back/Answer/Back Extra and Purpose are recognized case-insensitively. For other schemas, incomplete replies or missing access, use an authorized mapped export or report the gap.
 - Read `targets` and `candidates` by stable ID. Matches show shared words by field, including cross-field evidence such as `front->back`. The report includes unmatched candidates for semantic review. `collection_checked` only means a scoped query or export was read. Review the actual cue, expected answer, purpose, assumptions and equivalent notation even when no words match. Record the scope, candidate IDs, reuse or repair options and unresolved gaps. Never certify novelty from a score or empty list.
 
-Keep the result provisional. Report questionable extraction, unsupported material, coverage decisions and missing evidence. Independently check reasoning and calculations. Rich-card previews, device review and rich publishing remain Stage B. No command in this runbook publishes.
+Keep the result provisional. Report questionable extraction, unsupported material, coverage decisions and missing evidence. Independently check reasoning and calculations. Continue with the [checked review playbook](skills/anki-pattern/SKILL.md) for rich drafts and staging. Device receipt needs separate evidence. No command in this runbook publishes.

@@ -2,7 +2,7 @@
 # Run from the checkout root. Leave only synthetic results in a new private directory.
 set -euo pipefail
 umask 077
-trace=$(mktemp -d /tmp/anki-stage-a.XXXXXXXX)
+trace=$(mktemp -d "${TMPDIR:?set TMPDIR}/anki-stage-a.XXXXXXXX")
 export ANKI_PATTERN_STATE_DIR="$trace/state"
 cli=(python3 card_creation/intake.py)
 fixtures=tests/fixtures

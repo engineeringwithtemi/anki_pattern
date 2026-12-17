@@ -142,6 +142,12 @@ def compare(args, job, pending, batch, sections):
     if not targets:  # Compatibility for positional text files before drafting.
         targets = ["source"]
         tokens["source"] = {"front": terms(" ".join(s["text"] for s in sections))}
+    for key, candidate in candidates.items():
+        if candidate["origin"] == "draft":
+            for field, value in (("code", "text"), ("image", "alt")):
+                spec = candidate.get(field)
+                if isinstance(spec, dict) and isinstance(spec.get(value), str):
+                    tokens[key][field] = terms(spec[value])
     matches = []
     for target in targets:
         for key, candidate in candidates.items():

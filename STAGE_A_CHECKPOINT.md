@@ -2,7 +2,7 @@
 
 Linux card `t_62645a91` on `anki-workflow` · 2026-12-17 · accepted intake HEAD `2d15eef48612c2b4c0875c52bc57cb6d9d84d254`
 
-Local implementation and offline verification complete. Parent live acceptance remains open. See the [agent runbook](STAGE_A.md) and [card standard](CARD_STANDARD.md). No packages were installed. No owner collection, live AnkiConnect, article server or YouTube service was accessed. No Stage B work or Git write.
+Stage A accepted at `aac6ab5109f277e3a9331a0460c1313a713708b5`. The original local run below preceded parent acceptance. See the [agent runbook](STAGE_A.md) and [card standard](CARD_STANDARD.md). No packages were installed. No owner collection, live AnkiConnect, article server or YouTube service was accessed. No Stage B work or Git write.
 
 ## Adapter coverage
 
@@ -10,8 +10,8 @@ Local implementation and offline verification complete. Parent live acceptance r
 | --- | --- | --- |
 | Notes, code, HTML, PDF | Original tests unchanged, real Poppler 26.01.0 | Physical lines and PDF pages. No OCR or guarantee of formula, diagram or layout fidelity |
 | Supplied transcript | SRT, WebVTT voice and settings, timed JSON. Invalid timing, malformed and empty sources fail | Ordered `cue:N` with start and duration in seconds. Only explicit speakers. No speech recognition |
-| HTTP(S) article | Synthetic redirect, timeout, HTTP errors, malformed and oversized replies, login and JS gates, HTML, text and real PDF bytes. Standard-library chunked HTTP parser exercised in memory | Final/requested URLs with private queries, UTC time, content type and response byte SHA-256. No live network verification. Gate detection needs agent review |
-| YouTube | Installed `youtube-transcript-api` 1.2.4 interface and synthetic timed snippets. Wrong track, empty, disabled, inaccessible and missing dependency fail | Video ID, language code, generated flag, UTC time and canonical segment SHA-256. No live caption verification |
+| HTTP(S) article | Synthetic redirect, timeout, HTTP errors, malformed and oversized replies, login and JS gates, HTML, text and real PDF bytes. Standard-library chunked HTTP parser exercised in memory | Final/requested URLs with private queries, UTC time, content type and response byte SHA-256. Parent verified live IANA retrieval and resume. Gate detection needs agent review |
+| YouTube | Installed `youtube-transcript-api` 1.2.4 interface and synthetic timed snippets. Wrong track, empty, disabled, inaccessible and missing dependency fail | Video ID, language code, generated flag, UTC time and canonical segment SHA-256. Parent verified live English captions with 1.2.6 |
 | Overlap | Mapped JSON export, current and other jobs, unsaved batch, scoped AnkiConnect v6 request/response doubles, missing IDs, broad query and mutation rejection | Only `findNotes` and `notesInfo`. Stable IDs, original fields, matched terms and unmatched inventory for review. No semantic verdict |
 
 Local jobs keep their byte-based IDs and original manifest format. No migration required. Optional draft `purpose` and typed remote provenance extend validation. Remote IDs include origin and fingerprint, excluding fetch time. Re-fetching identical content from the same origin preserves first-fetch attribution, drafts and coverage. A changed URL, track or content can produce a separate pending job. Extraction and retrieval failures occur before job creation. Coverage and mathematical correctness remain agent decisions.
@@ -37,34 +37,11 @@ for sub in intake status url video show coverage drafts overlap; do
 done
 ```
 
-The executable offline trace left synthetic results in `/tmp/anki-stage-a.I40Jn6cO/` on this host. Inspect `manifest.json` and `overlap.json` before temporary cleanup or rerun the tracer for a fresh path. Both files were mode 0600. Two WebVTT cues retained their times (1.25 and 64 seconds), with Sam only on cue 1. Two provisional drafts, one SRT pending draft and two exported notes produced five inventory records and six directed lexical matches. The batch comparison agreed before and after import. Repeat intake resumed with cue 1 covered and cue 2 deferred. The unrelated exported note remained available for review.
+The executable offline trace leaves synthetic results under the configured `TMPDIR`. Inspect `manifest.json` and `overlap.json` before temporary cleanup or rerun the tracer for a fresh path. Both files were mode 0600. Two WebVTT cues retained their times (1.25 and 64 seconds), with Sam only on cue 1. Two provisional drafts, one SRT pending draft and two exported notes produced five inventory records and six directed lexical matches. The batch comparison agreed before and after import. Repeat intake resumed with cue 1 covered and cue 2 deferred. The unrelated exported note remained available for review.
 
-## Parent-only live acceptance still needed
+## Parent live acceptance passed
 
-Only on an authorized network with approved test sources. These are example public targets to check, with no claim about their current availability. Run from the checkout root in a fresh Bash session. Keep manifests private. Check each retrieval separately, recording any unavailable result instead of treating it as acceptance.
-
-```bash
-umask 077
-export ANKI_PATTERN_STATE_DIR="$(mktemp -d /tmp/anki-live-acceptance.XXXXXXXX)"
-cli=(python3 card_creation/intake.py)
-"${cli[@]}" status
-"${cli[@]}" url 'https://www.iana.org/help/example-domains'
-"${cli[@]}" video aircAruvnKk --language en
-```
-
-For each successful command, substitute the returned job path in `python3 card_creation/intake.py show JOB`. Check the article's final URL, fingerprint and line references against the actual response, and compare several caption texts and times with the requested track. Repeat the commands to check resume for unchanged data. Inspect a redirect and a blocked or absent resource on a controlled test host if available. Failed fetches must exit nonzero without creating a successful job.
-
-The following separate check requires an explicitly authorized AnkiConnect test collection with existing synthetic notes, including known staging examples. Do not create probes or use owner cards. Reuse the isolated state and Bash array above.
-
-```bash
-"${cli[@]}" intake tests/fixtures/lesson.vtt
-job=$(sha256sum tests/fixtures/lesson.vtt | cut -d' ' -f1)
-"${cli[@]}" drafts "$job" --file tests/fixtures/batch.json
-"${cli[@]}" overlap "$job" --query '"deck:AI Staging" quantity'
-"${cli[@]}" overlap "$job" --query 'quantity'
-```
-
-Compare IDs and fields with the known inventory. Verify only scoped reads reached loopback. If test access is missing, keep the live check unresolved. Rich previews and publishing remain Stage B.
+The parent verified IANA example-domains article retrieval and unchanged resume, 286 timed English captions for `aircAruvnKk` using isolated youtube-transcript-api 1.2.6, and scoped read-only AnkiConnect inventory of three Maths/trapezoidal notes with zero mutations. Private evidence is in `$TMPDIR/anki-stage-a-live/acceptance-summary.json` on Linux. Independent review `deleg_98e511ee` reported zero blockers and 62 passing tests. These gates cover intake and inventory only.
 
 ---
 

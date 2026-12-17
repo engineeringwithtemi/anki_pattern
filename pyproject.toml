@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anki-pattern"
+version = "0.2.0"
+requires-python = ">=3.11"
+description = "Source-linked drafts and checked Anki staging"
+
+[project.optional-dependencies]
+rich = ["anki==26.11", "Pygments>=2.19", "beautifulsoup4>=4.12"]
+video = ["youtube-transcript-api==1.2.6"]
+
+[project.scripts]
+anki-pattern = "card_creation.intake:main"
+
+[tool.setuptools]
+packages = ["card_creation"]
+
+[tool.setuptools.package-data]
+card_creation = ["render.mjs"]

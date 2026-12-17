@@ -14,7 +14,7 @@ See the [worked JSON and graph](anki-card-example-usage.md) and [accumulation ex
 
 ## Write a checkable draft
 
-Use the [Basic schema and commands](../README.md). The validator accepts balanced XML-style HTML fragments with `<br>` or `<br/>`. Use lowercase tags and double quotes for style. Supported elements are `b strong em i br div span sub sup pre code ul ol li details summary table caption thead tbody tr th td`. Use UTF-8 text and XML entities such as `&amp;`, `&lt;` and `&gt;`. Keep each MathJax expression within a single text run.
+For source-linked drafts, media and updates use the [checked review playbook](../skills/anki-pattern/SKILL.md). The rest of this section covers the [legacy Basic wrapper](../README.md). The validator accepts balanced XML-style HTML fragments with `<br>` or `<br/>`. Use lowercase tags and double quotes for style. Supported elements are `b strong em i br div span sub sup pre code ul ol li details summary table caption thead tbody tr th td`. Use UTF-8 text and XML entities such as `&amp;`, `&lt;` and `&gt;`. Keep each MathJax expression within a single text run.
 
 The only attribute is `style`. Join these literal declarations with semicolons and no added spaces, as in the table example.
 
