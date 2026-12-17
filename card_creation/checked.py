@@ -7,10 +7,12 @@ import re
 from html.parser import HTMLParser
 
 if __package__:
+    from . import anki_sync
     from .anki_publish import (DECK, Failure, Incomplete, complete_ids, is_id, names, require,
                                save, unique_object)
     from .rich import fingerprint, private_bytes, sha
 else:
+    import anki_sync
     from anki_publish import (DECK, Failure, Incomplete, complete_ids, is_id, names, require,
                               save, unique_object)
     from rich import fingerprint, private_bytes, sha
@@ -144,7 +146,7 @@ def plan_target(call, notes, profile, media):
         item["diff"] = {k: list(difflib.unified_diff(v.splitlines(keepends=True),
                          item["fields"][k].splitlines(keepends=True), fromfile="before", tofile="staged"))
                         for k, v in before["fields"].items()}
-    return dict(target, createDeck=not staging)
+    return dict(target, createDeck=not staging, port=call.port)
 
 
 def staged(before):
@@ -212,6 +214,8 @@ def check_progress(call, state, operations):
     plan = state["plan"]
     done = state["done"]
     target, exists = target_info(call, plan["notes"], plan["target"]["profile"])
+    if "port" in plan["target"]:  # Older previews only bound the profile and model snapshot.
+        target["port"] = call.port
     require(dict(target, createDeck=plan["target"]["createDeck"]) == plan["target"], "target_changed")
     require(exists or (not done and plan["target"]["createDeck"]), "missing_staging")
     completed = operations[:len(done)]
@@ -290,6 +294,8 @@ def checkpoint(path, state, phase, **changes):
     state.setdefault("events", []).append(dict(at=datetime.now(timezone.utc).isoformat(),
         phase=phase, pending=state["pending"], completed=len(state["done"]),
         returned=state["returned"], error=state.get("error")))
+    if "sync" in state:
+        state["events"][-1]["sync"] = state["sync"].copy()
     state.pop("checksum", None)
     state["checksum"] = fingerprint(state)
     save(path, state, phase)
@@ -307,6 +313,15 @@ def receipt(path):
         require(n <= len(operations) and (obj["phase"] != "complete" or n == len(operations))
                 and (obj["pending"] is None or (n < len(operations)
                 and obj["pending"] == list(operations[n]))), "invalid_receipt")
+        if "sync" in obj or "publicationVerified" in obj:
+            sync = obj["sync"]
+            require(obj["publicationVerified"] is True and n == len(operations)
+                    and obj["phoneVerified"] is False
+                    and isinstance(sync["requested"], bool) and isinstance(sync["confirmed"], bool)
+                    and (not sync["requested"] or (obj["connectPort"] and obj["syncPort"]))
+                    and (sync["job_id"] is None or (sync["requested"] and anki_sync.valid_id(sync["job_id"])))
+                    and (obj["phase"] == "complete") == sync["confirmed"]
+                    and (not sync["confirmed"] or anki_sync.confirmed(sync)), "invalid_receipt")
         return obj
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, Failure):
         raise Incomplete("invalid_receipt") from None
@@ -315,24 +330,57 @@ def receipt(path):
 def summary(state, phase):
     records = [r for (op, _), r in zip(steps(state["plan"]), state["done"])
                if op in ("addNotes", "updateNoteFields")]
-    return dict(phase=phase, token=state["token"], noteIds=[r["noteId"] for r in records],
-                cardIds=[cid for r in records for cid in r["cardIds"]])
+    return dict(ok=True, phase=phase, token=state["token"], noteIds=[r["noteId"] for r in records],
+                cardIds=[cid for r in records for cid in r["cardIds"]],
+                publicationVerified=state.get("publicationVerified", False),
+                sync=state.get("sync", anki_sync.pending()), phoneVerified=False)
 
 
-def execute(call, folder, token, plan=None, media=None, review=None, reconcile=False):
+def finish(call, path, state, reconcile):
+    if "sync" not in state:
+        checkpoint(path, state, "published", publicationVerified=True, phoneVerified=False,
+                   sync=anki_sync.pending())
+    sync = state["sync"]
+    if reconcile:
+        if sync["confirmed"]:
+            return summary(state, "verified_complete")
+        return dict(summary(state, "sync_pending"), ok=False, error=sync["error"] or "sync_required")
+    try:
+        anki_sync.finalize(sync, state["syncPort"],
+                           lambda: profile_check(call, state["plan"]["target"]["profile"]),
+                           lambda phase: checkpoint(path, state, phase))
+    except Failure as exc:
+        sync["error"] = str(exc)
+        checkpoint(path, state, "sync_incomplete", error=str(exc))
+        return dict(summary(state, "sync_incomplete"), ok=False, error=str(exc),
+                    reconciliationNeeded=sync["requested"] and sync["job_id"] is None)
+    checkpoint(path, state, "complete")
+    return summary(state, "complete")
+
+
+def execute(call, folder, token, plan=None, media=None, review=None, reconcile=False,
+            sync_port=anki_sync.DEFAULT_PORT):
+    require(1 <= sync_port <= 65535, "invalid_sync_port")
     path = folder / (token + ".json")
     if path.exists():
         state = receipt(path)
         require(reconcile or (state["plan"] == plan and state["review"] == review),
                 "receipt_plan_or_review_changed")
-        if state["phase"] == "complete":
-            if reconcile:
+        require(state.get("connectPort", call.port) == call.port and
+                (reconcile or state.get("syncPort", sync_port) == sync_port), "target_changed")
+        state.setdefault("connectPort", call.port)
+        if not reconcile:
+            state.setdefault("syncPort", sync_port)
+        if state.get("publicationVerified") or state["phase"] == "complete":
+            # A pre-upgrade "complete" attests only to note and media publication.
+            if state.get("sync", {}).get("confirmed") and not reconcile:
+                return summary(state, "already_complete")
+            if reconcile or not state.get("sync", {}).get("requested"):
                 try:
                     check_progress(call, state, list(steps(state["plan"])))
                 except Failure as exc:
                     raise Incomplete(str(exc)) from None
-                return summary(state, "verified_complete")
-            return summary(state, "already_complete")
+            return finish(call, path, state, reconcile)
         if (state["pending"] or state["phase"] == "partial") and not reconcile:
             raise Incomplete("reconciliation_needed")
     else:
@@ -345,7 +393,8 @@ def execute(call, folder, token, plan=None, media=None, review=None, reconcile=F
             created = {n["identity"] for n in other["plan"]["notes"] if n["action"] == "create"}
             require(not any(n["action"] == "create" and n["identity"] in created
                             for n in plan["notes"]), "previously_created")
-        state = dict(token=token, plan=plan, review=review, done=[], pending=None, returned=None)
+        state = dict(token=token, plan=plan, review=review, done=[], pending=None, returned=None,
+                     connectPort=call.port, syncPort=sync_port)
     plan = state["plan"]
     operations = list(steps(plan))
     try:
@@ -371,11 +420,12 @@ def execute(call, folder, token, plan=None, media=None, review=None, reconcile=F
                 if action == "createDeck" and not exists:
                     check_creates(call, plan, remaining)
             check_progress(call, state, operations)
-        phase = "complete" if len(state["done"]) == len(operations) else "ready_to_resume"
-        checkpoint(path, state, phase)
-        return summary(state, phase)
+        if len(state["done"]) < len(operations):
+            checkpoint(path, state, "ready_to_resume")
+            return summary(state, "ready_to_resume")
     except Failure as exc:
         if not path.exists():
             raise
         checkpoint(path, state, "uncertain" if state["pending"] else "partial", error=str(exc))
         raise Incomplete(str(exc)) from None
+    return finish(call, path, state, reconcile)

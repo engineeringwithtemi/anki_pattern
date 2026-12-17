@@ -388,7 +388,7 @@ def main():
         ("preview", "render selected IDs locally, optionally with read-only target planning"),
         ("preflight", "check target profile and models without writing"),
         ("review", "record evidence for an exact preview"),
-        ("publish", "write an explicitly authorized reviewed batch to AI Staging"),
+        ("publish", "stage the authorized batch and verify normal AnkiWeb sync"),
         ("reconcile", "verify an interrupted attempt using read-only calls"),
     ):
         cmd = sub.add_parser(name, help=description, allow_abbrev=False)
@@ -404,6 +404,8 @@ def main():
         else:
             cmd.add_argument("--port", type=int, default=8765)
         if name == "publish":
+            cmd.add_argument("--sync-port", type=int, default=3141,
+                             help="loopback Anki MCP port for mandatory normal sync (default 3141)")
             cmd.add_argument("--authorize", required=True, help="review authorization digest")
             cmd.add_argument("--authorize-updates", action="store_true",
                              help="authorize the planned move to staging and in-place revisions")

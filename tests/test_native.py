@@ -14,6 +14,7 @@ import zlib
 
 from card_creation import rich
 from tests.test_cli import Handler, ROOT, DECK
+from tests.sync_fixture import JOB, RUNNING, SUCCESS, provider
 
 
 def diagram():
@@ -149,8 +150,11 @@ class Native(unittest.TestCase):
         self.addCleanup(http.shutdown)
         self.port = ("--port", str(http.server_port))
         self.state = self.work / "state"
+        self.mcp = provider(self, sse=True)
 
     def cli(self, *args, ok=True):
+        if args[0] == "publish":
+            args += ("--sync-port", str(self.mcp.server_port))
         result = subprocess.run([sys.executable, ROOT / "card_creation/intake.py", *args],
                                 env=dict(os.environ, ANKI_PATTERN_STATE_DIR=str(self.state),
                                          ANKICONNECT_API_KEY="test-only"),
@@ -273,7 +277,24 @@ class Native(unittest.TestCase):
         self.api.drop = "updateNoteFields"
         self.assertTrue(self.cli(*publish, ok=False)["reconciliationNeeded"])
         self.cli("reconcile", job, token, *self.port)
+        self.assertEqual(self.mcp.requests, [])
+        self.mcp.replies = [RUNNING, None, RUNNING, dict(SUCCESS, result=dict(
+            outcome="NORMAL_SYNC", media_error=None))]
+        pending = self.cli(*publish, ok=False)
+        self.assertTrue(pending["publicationVerified"])
+        self.assertFalse(pending["sync"]["confirmed"])
+        self.assertEqual(pending["sync"]["job_id"], JOB)
+        self.assertEqual(json.loads(receipt.read_bytes())["sync"], pending["sync"])
+        writes = self.api.writes.copy()
+        check = self.cli("reconcile", job, token, *self.port, ok=False)
+        self.assertEqual(check["phase"], "sync_pending")
+        self.assertEqual(self.mcp.calls, [{}, {"job_id": JOB}])
         result = self.cli(*publish)
+        self.assertNotIn("provider-private", receipt.read_text())
+        self.assertTrue(result["sync"]["confirmed"])
+        self.assertFalse(result["phoneVerified"])
+        self.assertEqual(pending["noteIds"], result["noteIds"])
+        self.assertEqual(writes, self.api.writes)
         self.assertEqual(result["phase"], "complete")
         self.assertEqual(len(result["noteIds"]), 4)
         self.assertEqual(len(set(result["cardIds"])), 6)
@@ -291,10 +312,13 @@ class Native(unittest.TestCase):
         self.assertEqual(self.api.writes, ["createDeck", "storeMediaFile", "storeMediaFile",
                                           "addNotes", "changeDeck", "updateNoteFields",
                                           "addNotes", "addNotes"])
+        self.assertEqual(self.mcp.calls, [{}] + [{"job_id": JOB}] * 3)
+        self.assertNotIn("test-only", str(self.mcp.requests))
         for path in self.state.rglob("*"):
             self.assertEqual(path.stat().st_mode & 0o777, 0o700 if path.is_dir() else 0o600)
         (self.work / "trace.json").write_text(json.dumps(dict(result=result, writes=self.api.writes,
-            nativeHistory=history, kind="disposable native Anki via HTTP double", preview=info), indent=2))
+            nativeHistory=history, kind="disposable native Anki via HTTP double, fixture MCP",
+            syncCalls=self.mcp.calls, preview=info), indent=2))
 
     def test_offline_render_gates(self):
         source = self.work / "source.txt"
@@ -321,6 +345,7 @@ class Native(unittest.TestCase):
         self.assertNotIn("alert", front)
         self.assertIn("&lt;script&gt;", front)
         self.assertEqual(self.api.calls, [])
+        self.assertEqual(self.mcp.requests, [])
         plan = json.loads((Path(info["directory"]) / "plan.json").read_bytes())
         from card_creation import render
         from card_creation.anki_publish import Failure
@@ -329,3 +354,4 @@ class Native(unittest.TestCase):
             render.validate_report(Path(info["directory"]), plan)
         self.cli("publish", job, info["token"], "--authorize", "x", *self.port, ok=False)
         self.assertEqual(self.api.calls, [])
+        self.assertEqual(self.mcp.requests, [])

@@ -202,6 +202,8 @@ socket.create_connection = connect
             self.assertEqual(attempt["phase"], action)
             self.assertEqual(attempt["sha256"], result["sha256"])
         self.assertEqual(self.receipt()["phase"], "complete")
+        self.assertTrue(result["publicationOnly"])
+        self.assertFalse(result["syncVerified"])
         self.assertEqual(result["noteIds"], [11, 12])
         self.assertEqual(result["cardIds"], [111, 112])
         self.path.write_text(json.dumps(BATCH, sort_keys=True, indent=2))

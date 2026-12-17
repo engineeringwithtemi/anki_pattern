@@ -165,13 +165,15 @@ def operate(args, job, manifest):
     updates = any(item["action"] == "update" for item in plan["notes"])
     require(args.authorize_updates == updates, "explicit_update_authorization_required")
     private_dir(receipts, True)
-    return checked.execute(connect(args.port), receipts, token, plan, media, review)
+    return checked.execute(connect(args.port), receipts, token, plan, media, review,
+                           sync_port=args.sync_port)
 
 
 def run(args, job, manifest):
     try:
         result = operate(args, job, manifest)
-        return dict(ok=True, **result)
+        result.setdefault("ok", True)
+        return result
     except Failure as exc:
         return dict(ok=False, error=str(exc), reconciliationNeeded=isinstance(exc, Incomplete))
     except ImportError:

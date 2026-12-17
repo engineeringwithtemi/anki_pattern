@@ -13,9 +13,9 @@ python3 card_creation/intake.py intake tests/fixtures/lesson.vtt
 
 For an isolated, reproducible offline run use `bash tests/trace_stage_a.sh` instead. It leaves private synthetic results under a fresh temporary directory. Intake does not publish. The same CLI continues through review and staging. The original Basic wrapper remains available for legacy batches.
 
-## Stage B · render, review and stage
+## Render, review, stage and sync
 
-Follow the [agent playbook](skills/anki-pattern/SKILL.md) and [Linux checkpoint](STAGE_B_CHECKPOINT.md). The new path accepts Basic, Cloze, PNG diagrams, tables, MathJax and Greg-highlighted code together. It uses a disposable native Anki collection and a separate headless Chrome profile for previews. Every target mutation goes through the reviewed batch and receipt commands.
+Follow the [agent playbook](skills/anki-pattern/SKILL.md) and [sync checkpoint](SYNC_CHECKPOINT.md). The [earlier rendering checkpoint](STAGE_B_CHECKPOINT.md) covers the original staging implementation. The new path accepts Basic, Cloze, PNG diagrams, tables, MathJax and Greg-highlighted code together. It uses a disposable native Anki collection and a separate headless Chrome profile for previews. Every target mutation goes through the reviewed batch and receipt commands.
 
 Install on Linux or macOS in a dedicated Python 3.11+ environment with approved packages. A wheel can be built from this checkout. The video extra is optional.
 
@@ -26,7 +26,7 @@ python3 -m venv .venv
 .venv/bin/anki-pattern --help
 ```
 
-Use an existing private `TMPDIR` and set an absolute `ANKI_PATTERN_STATE_DIR` before starting. Reuse it across upgrades. A script checkout defaults to ignored `.anki-private` and a wheel in site-packages defaults to `~/.anki-pattern`. Back up the complete store. Each job has a manifest, imported images and immutable preview directories. `checked-receipts/<token>.json` records the original decks, exact authorized plan, review, attempts and verified IDs. Keep a single writer and store per collection.
+Use an existing private `TMPDIR` and set an absolute `ANKI_PATTERN_STATE_DIR` before starting. Reuse it across upgrades. A script checkout defaults to ignored `.anki-private` and a wheel in site-packages defaults to `~/.anki-pattern`. Back up the complete store. Each job has a manifest, imported images and immutable preview directories. `checked-receipts/<token>.json` records the original decks, exact authorized plan, review, attempts, verified IDs and normal sync progress. Keep a single writer and store per collection.
 
 | Dependency | Discovery and override |
 | --- | --- |
@@ -35,10 +35,34 @@ Use an existing private `TMPDIR` and set an absolute `ANKI_PATTERN_STATE_DIR` be
 | MathJax | Set `ANKI_PATTERN_MATHJAX` to Anki’s trusted MathJax directory containing `tex-chtml-full.js` and its fonts. Discovery checks Anki.app resources and AnkiProgramFiles under macOS Application Support or Linux user data. The bundle is copied into each preview. |
 | Browser | Install Node.js 20+ on PATH and Chrome or Chromium. Set `ANKI_PATTERN_CHROME` to the absolute executable path if needed. The Mac fallback is `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`. One task-owned tab uses private DevTools pipes. |
 | Target | AnkiConnect v6 on loopback, default port 8765. Supply `--port` for an authorized private tunnel. Confirm profile and template deck overrides first. |
+| Normal sync | Existing Anki MCP Server add-on 124672614 (0.42.0), stateless streamable HTTP at `http://127.0.0.1:3141/`. Use `--sync-port` on publish for a private loopback tunnel. Both ports must lead to the same desktop and open profile. |
 
 For a local create preview, run the Stage A example, use its job path and run `anki-pattern preview "$job" --select final units`. Resolve deferred coverage before recording review. For staging use a fresh read-only target preview with `--profile`. The CLI supports stock Basic and Cloze templates and a limited safe CSS subset. Unsupported target metadata, missing dependencies or failed render checks block the operation. The code block links the original content-addressed Greg stylesheet with a scoped contrast adjustment. Templates and global CSS stay unchanged.
 
-The new path deliberately excludes raw HTML attributes, custom scripts, embedded links, sound, arbitrary TeX extensions and unverified remote media. Use one local PNG and one structured code snippet per draft as needed. See the playbook for supported updates and explicit staging authorization. These checks cannot certify accuracy, novelty, device rendering or sync.
+The new path deliberately excludes raw HTML attributes, custom scripts, embedded links, sound, arbitrary TeX extensions and unverified remote media. Use one local PNG and one structured code snippet per draft as needed. See the playbook for supported updates and explicit staging authorization. Preview checks cannot certify accuracy, novelty, device rendering or sync.
+
+### Finish an authorized batch
+
+Only `publish` runs sync. Authorization covers staging the reviewed selection and a normal AnkiWeb sync of the **whole open profile**. Keep the profile open and avoid other edits during the run. See the [playbook](skills/anki-pattern/SKILL.md) for the separate update permission.
+
+```bash
+anki-pattern publish "$job" "$token" --authorize "$authorizationDigest"
+```
+
+For tunnels, use the same `--port` as the target preview and add `--sync-port` for the MCP forward. Keep both local ports stable across retries. The receipt pins the ports and the plan identifies the profile. AnkiConnect checks the active profile before sync and after success. The MCP response does not identify the desktop, so verify the tunnel pairing before use.
+
+The command verifies the notes and media, journals sync intent, starts one normal job and saves the returned job ID before polling. It allows up to 60 polls per invocation with one second between polls and a five-second socket timeout. A successful publish returns `ok: true`, `publicationVerified: true`, `sync.confirmed: true` and the note and card IDs. The job must report `success` and `done`, no error or full-sync request, and `NORMAL_SYNC` or `NO_CHANGES` with explicit null `media_error`. Phone delivery stays unverified (`phoneVerified: false`).
+
+| Receipt or CLI result | Recovery |
+| --- | --- |
+| Interrupted publication or uncertain note/media write | Stop writes and use `anki-pattern reconcile "$job" "$token"` with the same AnkiConnect port. Follow the playbook for verified progress. Reconciliation never calls MCP. |
+| `sync_pending` or `sync_incomplete` | The command exits nonzero. Preserve the receipt and IDs. An authorized replay of the exact publish command can start a job if no start was attempted or poll only the saved `sync.job_id`. It never republishes verified notes or media. |
+| Start requested but no job ID | Stop and investigate with the owner. A lost reply can mean the job already ran. Replays cannot start another job. |
+| Authentication failure, conflict, cancellation, missing job, media error or invalid result | Report incomplete sync and the sanitized error code. Resolve with the owner. Never force a direction, remove a receipt or change the batch to bypass a block. |
+| Old publication-only `complete` | Recheck publication and use the same authorized publish command to finish sync. Old IDs and events are retained. |
+| Confirmed `complete` | Replay returns `already_complete` with saved evidence. Read-only reconciliation checks the publication and reports `verified_complete` using the saved sync confirmation. |
+
+Run `python3 -m unittest discover -s tests` for the default suite. With the rich dependencies and trusted asset overrides, set `ANKI_PATTERN_NATIVE_TEST=1` for the disposable native tracer. Tests use explicit loopback servers for AnkiConnect and MCP, with no live AnkiWeb sync.
 
 ## Legacy Basic wrapper · offline by default
 
@@ -70,7 +94,7 @@ card_creation/add_anki_cards.sh .anki-private/drafts/approved.json --publish
 
 The destination is always **AI Staging**. The client uses `127.0.0.1:8765` with a five-second socket timeout. For a private SSH tunnel, forward a loopback-only local port to the remote host's `127.0.0.1:8765` and pass the local port with `--port`. Keep both ends private. If required, supply `ANKICONNECT_API_KEY` through the environment only.
 
-The client checks version, Basic fields and template count, discovers decks, creates staging if absent, checks `canAddNotes` and sends `addNotes` once with `allowDuplicate=false`. It checks note IDs, exact fields, tags regardless of order, card linkage and decks. No sync is requested.
+The client checks version, Basic fields and template count, discovers decks, creates staging if absent, checks `canAddNotes` and sends `addNotes` once with `allowDuplicate=false`. It checks note IDs, exact fields, tags regardless of order, card linkage and decks. No sync is requested. The wrapper reports `publicationOnly: true` and `syncVerified: false` on publication. Its `complete` refers only to the Basic write and readback. Use the checked workflow from the outset for agent publication.
 
 ## Legacy results and recovery
 

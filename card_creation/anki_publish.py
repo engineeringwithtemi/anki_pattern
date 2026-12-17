@@ -52,6 +52,7 @@ def connect(port):
         require(data["error"] is None, "api_error")
         return data["result"]
 
+    call.port = port
     return call
 
 

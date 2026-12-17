@@ -16,4 +16,4 @@ Use the [drafting prompt](card_creation/anki-card-prompt.md) with an authorized 
 
 ## Decide separately about publishing
 
-Review the exact draft and its offline digest with the [CLI guide](README.md). Explicitly identify any batch you authorize. New cards go only to AI Staging. Keep the receipt and check phone arrival separately if you sync.
+Review the exact draft and its offline digest with the [CLI guide](README.md). Explicitly identify any batch you authorize. New cards go only to AI Staging. The checked publish command also runs normal AnkiWeb sync for the open profile. Keep the receipt, check that sync was confirmed and verify phone arrival separately.

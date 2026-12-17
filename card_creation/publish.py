@@ -1,4 +1,4 @@
-"""Offline Basic draft check and explicit AnkiConnect publish."""
+"""Legacy Basic preview and publication only. No AnkiWeb sync or workflow completion."""
 import argparse
 import hashlib
 import json
@@ -99,7 +99,7 @@ def main():
         cards, digest = load_batch(args.batch)
         result = dict(phase="preview", count=len(cards), sha256=digest)
         if args.publish:
-            result.update(publish(cards, digest, args.port))
+            result.update(publish(cards, digest, args.port), publicationOnly=True, syncVerified=False)
         print(json.dumps(dict(ok=True, **result)))
         return 0
     except Failure as exc:
